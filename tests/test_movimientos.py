@@ -4,9 +4,11 @@ import pytest
 
 from gestor_gastos.database import (
     conectar_bd,
+    filtrar_movimientos,
     inicializar_bd,
     insertar_movimiento,
     listar_movimientos,
+    obtener_resumen_bd,
 )
 from gestor_gastos.models import Movimiento
 
@@ -64,3 +66,42 @@ def test_insertar_y_listar_en_sqlite(tmp_path) -> None:
     assert len(registros) == 1
     assert registros[0].monto == Decimal("185000.00")
     assert registros[0].categoria == "Operación"
+
+
+def test_filtrar_y_obtener_resumen_desde_sqlite(tmp_path) -> None:
+    ruta_prueba = tmp_path / "test_resumen_bd.db"
+    conexion = conectar_bd(ruta_prueba)
+    inicializar_bd(conexion)
+
+    insertar_movimiento(
+        conexion,
+        Movimiento(
+            fecha_movimiento="2026-12-03",
+            tipo="INGRESO",
+            monto="120000.00",
+            categoria="Operación",
+            metodo_pago="Nequi",
+            cuenta_origen="Nequi",
+        ),
+    )
+    insertar_movimiento(
+        conexion,
+        Movimiento(
+            fecha_movimiento="2026-12-03",
+            tipo="GASTO",
+            monto="40000.50",
+            categoria="Transporte",
+            metodo_pago="Efectivo",
+            cuenta_origen="Billetera",
+        ),
+    )
+
+    solo_gastos = filtrar_movimientos(conexion, tipo="GASTO", categoria="Transporte")
+    resumen = obtener_resumen_bd(conexion)
+    conexion.close()
+
+    assert len(solo_gastos) == 1
+    assert solo_gastos[0].monto == Decimal("40000.50")
+    assert resumen.total_ingresos == Decimal("120000.00")
+    assert resumen.total_gastos == Decimal("40000.50")
+    assert resumen.balance_neto == Decimal("79999.50")

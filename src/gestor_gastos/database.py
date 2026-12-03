@@ -3,6 +3,7 @@ from decimal import Decimal
 from pathlib import Path
 
 from gestor_gastos.models import Movimiento
+from gestor_gastos.resumen import ResumenFinanciero, calcular_resumen
 
 ESQUEMA_SQL = """
 CREATE TABLE IF NOT EXISTS movimientos (
@@ -74,24 +75,50 @@ def insertar_movimiento(
     return movimiento
 
 
+def _fila_a_movimiento(fila: sqlite3.Row) -> Movimiento:
+    return Movimiento(
+        id=fila["id"],
+        fecha_movimiento=fila["fecha_movimiento"],
+        fecha_registro=fila["fecha_registro"],
+        tipo=fila["tipo"],
+        monto=Decimal(fila["monto"]),
+        moneda=fila["moneda"],
+        categoria=fila["categoria"],
+        subcategoria=fila["subcategoria"],
+        metodo_pago=fila["metodo_pago"],
+        cuenta_origen=fila["cuenta_origen"],
+        descripcion=fila["descripcion"],
+        es_recurrente=bool(fila["es_recurrente"]),
+    )
+
+
 def listar_movimientos(conexion: sqlite3.Connection) -> list[Movimiento]:
     filas = conexion.execute(
         "SELECT * FROM movimientos ORDER BY fecha_movimiento DESC, id DESC"
     ).fetchall()
-    return [
-        Movimiento(
-            id=fila["id"],
-            fecha_movimiento=fila["fecha_movimiento"],
-            fecha_registro=fila["fecha_registro"],
-            tipo=fila["tipo"],
-            monto=Decimal(fila["monto"]),
-            moneda=fila["moneda"],
-            categoria=fila["categoria"],
-            subcategoria=fila["subcategoria"],
-            metodo_pago=fila["metodo_pago"],
-            cuenta_origen=fila["cuenta_origen"],
-            descripcion=fila["descripcion"],
-            es_recurrente=bool(fila["es_recurrente"]),
-        )
-        for fila in filas
-    ]
+    return [_fila_a_movimiento(fila) for fila in filas]
+
+
+def filtrar_movimientos(
+    conexion: sqlite3.Connection,
+    tipo: str | None = None,
+    categoria: str | None = None,
+) -> list[Movimiento]:
+    consulta = "SELECT * FROM movimientos WHERE 1=1"
+    parametros: list[str] = []
+
+    if tipo is not None:
+        consulta += " AND tipo = ?"
+        parametros.append(tipo.strip().upper())
+
+    if categoria is not None:
+        consulta += " AND LOWER(categoria) = LOWER(?)"
+        parametros.append(categoria.strip())
+
+    consulta += " ORDER BY fecha_movimiento DESC, id DESC"
+    filas = conexion.execute(consulta, parametros).fetchall()
+    return [_fila_a_movimiento(fila) for fila in filas]
+
+
+def obtener_resumen_bd(conexion: sqlite3.Connection) -> ResumenFinanciero:
+    return calcular_resumen(listar_movimientos(conexion))
