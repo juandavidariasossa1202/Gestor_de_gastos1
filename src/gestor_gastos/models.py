@@ -40,3 +40,10 @@ class Movimiento:
         self.categoria = self.categoria.strip()
         self.metodo_pago = self.metodo_pago.strip()
         self.cuenta_origen = self.cuenta_origen.strip()
+
+        if not self.categoria:
+            raise ValueError("La categoría no puede estar vacía.")
+        if not self.metodo_pago:
+            raise ValueError("El método de pago no puede estar vacío.")
+        if not self.cuenta_origen:
+            raise ValueError("La cuenta de origen no puede estar vacía.")

@@ -1,0 +1,152 @@
+from datetime import date
+from decimal import Decimal
+
+from gestor_gastos.database import (
+    conectar_bd,
+    inicializar_bd,
+    insertar_movimiento,
+    listar_movimientos,
+    obtener_resumen_bd,
+)
+from gestor_gastos.models import Movimiento
+
+
+def _pedir_texto_obligatorio(etiqueta: str) -> str:
+    while True:
+        valor = input(f"{etiqueta}: ").strip()
+        if valor:
+            return valor
+        print("Este campo no puede quedar vacío. Inténtalo de nuevo.")
+
+
+def _pedir_texto_opcional(etiqueta: str) -> str | None:
+    valor = input(f"{etiqueta} (opcional, Enter para omitir): ").strip()
+    return valor if valor else None
+
+
+def _pedir_tipo() -> str:
+    while True:
+        tipo = input("Tipo (INGRESO / GASTO): ").strip().upper()
+        if tipo in ("INGRESO", "GASTO"):
+            return tipo
+        print("Escribe INGRESO o GASTO.")
+
+
+def _pedir_monto() -> Decimal:
+    while True:
+        raw = input("Monto (ej. 25000 o 12.50): ").strip().replace(",", ".")
+        try:
+            monto = Decimal(raw)
+        except Exception:
+            print("Monto inválido. Escribe un número mayor que cero.")
+            continue
+        if monto <= Decimal(0):
+            print("El monto debe ser mayor que cero.")
+            continue
+        return monto
+
+
+def _pedir_fecha() -> str:
+    hoy = date.today().isoformat()
+    valor = input(f"Fecha YYYY-MM-DD (Enter para hoy [{hoy}]): ").strip()
+    return valor if valor else hoy
+
+
+def _pedir_si_no(etiqueta: str) -> bool:
+    while True:
+        resp = input(f"{etiqueta} (s/n): ").strip().lower()
+        if resp in ("s", "si", "sí"):
+            return True
+        if resp in ("n", "no"):
+            return False
+        print("Responde 's' o 'n'.")
+
+
+def registrar_movimiento_cli(conexion) -> None:
+    print("\n--- Registrar movimiento ---")
+    fecha_movimiento = _pedir_fecha()
+    tipo = _pedir_tipo()
+    monto = _pedir_monto()
+    moneda_input = input("Moneda (Enter para COP): ").strip().upper()
+    moneda = moneda_input if moneda_input else "COP"
+    categoria = _pedir_texto_obligatorio("Categoría")
+    subcategoria = _pedir_texto_opcional("Subcategoría")
+    metodo_pago = _pedir_texto_obligatorio("Método de pago")
+    cuenta_origen = _pedir_texto_obligatorio("Cuenta de origen")
+    descripcion = _pedir_texto_opcional("Descripción")
+    es_recurrente = _pedir_si_no("¿Es recurrente?")
+
+    try:
+        movimiento = Movimiento(
+            fecha_movimiento=fecha_movimiento,
+            tipo=tipo,
+            monto=monto,
+            moneda=moneda,
+            categoria=categoria,
+            subcategoria=subcategoria,
+            metodo_pago=metodo_pago,
+            cuenta_origen=cuenta_origen,
+            descripcion=descripcion,
+            es_recurrente=es_recurrente,
+        )
+        guardado = insertar_movimiento(conexion, movimiento)
+        print(
+            f"Guardado con ID #{guardado.id}: [{guardado.fecha_movimiento}] "
+            f"{guardado.tipo} {guardado.monto} {guardado.moneda} - {guardado.categoria}"
+        )
+    except ValueError as exc:
+        print(f"No se pudo guardar el movimiento: {exc}")
+
+
+def listar_movimientos_cli(conexion) -> None:
+    print("\n--- Movimientos registrados ---")
+    movimientos = listar_movimientos(conexion)
+    if not movimientos:
+        print("Aún no hay movimientos registrados.")
+        return
+
+    for m in movimientos:
+        detalle_desc = f" | {m.descripcion}" if m.descripcion else ""
+        print(
+            f"#{m.id} | {m.fecha_movimiento} | {m.tipo:7} | "
+            f"{m.monto} {m.moneda} | {m.categoria} | {m.cuenta_origen}{detalle_desc}"
+        )
+
+
+def ver_resumen_cli(conexion) -> None:
+    print("\n--- Resumen financiero ---")
+    resumen = obtener_resumen_bd(conexion)
+    print(f"Total ingresos : {resumen.total_ingresos}")
+    print(f"Total gastos   : {resumen.total_gastos}")
+    print(f"Balance neto   : {resumen.balance_neto}")
+
+
+def ejecutar_cli(ruta_bd: str = "data/gastos.db") -> None:
+    conexion = conectar_bd(ruta_bd)
+    inicializar_bd(conexion)
+    try:
+        while True:
+            print("\n=== DBS-P1 | Gestor de Gastos ===")
+            print("1. Registrar movimiento")
+            print("2. Listar movimientos")
+            print("3. Ver resumen financiero")
+            print("4. Salir")
+            opcion = input("Elige una opción (1-4): ").strip()
+
+            if opcion == "1":
+                registrar_movimiento_cli(conexion)
+            elif opcion == "2":
+                listar_movimientos_cli(conexion)
+            elif opcion == "3":
+                ver_resumen_cli(conexion)
+            elif opcion == "4":
+                print("Hasta luego.")
+                break
+            else:
+                print("Opción no válida. Elige entre 1 y 4.")
+    finally:
+        conexion.close()
+
+
+if __name__ == "__main__":
+    ejecutar_cli()
