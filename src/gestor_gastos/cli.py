@@ -3,6 +3,7 @@ from decimal import Decimal
 
 from gestor_gastos.database import (
     conectar_bd,
+    filtrar_movimientos,
     inicializar_bd,
     insertar_movimiento,
     listar_movimientos,
@@ -30,6 +31,20 @@ def _pedir_tipo() -> str:
         if tipo in ("INGRESO", "GASTO"):
             return tipo
         print("Escribe INGRESO o GASTO.")
+
+
+def _pedir_tipo_filtro() -> str | None:
+    while True:
+        tipo = (
+            input("Filtrar por tipo (INGRESO / GASTO, Enter para todos): ")
+            .strip()
+            .upper()
+        )
+        if not tipo:
+            return None
+        if tipo in ("INGRESO", "GASTO"):
+            return tipo
+        print("Escribe INGRESO, GASTO o presiona Enter para todos.")
 
 
 def _pedir_monto() -> Decimal:
@@ -60,6 +75,15 @@ def _pedir_si_no(etiqueta: str) -> bool:
         if resp in ("n", "no"):
             return False
         print("Responde 's' o 'n'.")
+
+
+def _imprimir_movimientos(movimientos: list[Movimiento]) -> None:
+    for m in movimientos:
+        detalle_desc = f" | {m.descripcion}" if m.descripcion else ""
+        print(
+            f"#{m.id} | {m.fecha_movimiento} | {m.tipo:7} | "
+            f"{m.monto} {m.moneda} | {m.categoria} | {m.cuenta_origen}{detalle_desc}"
+        )
 
 
 def registrar_movimiento_cli(conexion) -> None:
@@ -104,13 +128,21 @@ def listar_movimientos_cli(conexion) -> None:
     if not movimientos:
         print("Aún no hay movimientos registrados.")
         return
+    _imprimir_movimientos(movimientos)
 
-    for m in movimientos:
-        detalle_desc = f" | {m.descripcion}" if m.descripcion else ""
-        print(
-            f"#{m.id} | {m.fecha_movimiento} | {m.tipo:7} | "
-            f"{m.monto} {m.moneda} | {m.categoria} | {m.cuenta_origen}{detalle_desc}"
-        )
+
+def filtrar_movimientos_cli(conexion) -> None:
+    print("\n--- Filtrar movimientos ---")
+    tipo = _pedir_tipo_filtro()
+    categoria = _pedir_texto_opcional("Filtrar por categoría")
+
+    movimientos = filtrar_movimientos(conexion, tipo=tipo, categoria=categoria)
+    if not movimientos:
+        print("No se encontraron movimientos con esos filtros.")
+        return
+
+    print(f"Resultados encontrados ({len(movimientos)}):")
+    _imprimir_movimientos(movimientos)
 
 
 def ver_resumen_cli(conexion) -> None:
@@ -129,21 +161,24 @@ def ejecutar_cli(ruta_bd: str = "data/gastos.db") -> None:
             print("\n=== DBS-P1 | Gestor de Gastos ===")
             print("1. Registrar movimiento")
             print("2. Listar movimientos")
-            print("3. Ver resumen financiero")
-            print("4. Salir")
-            opcion = input("Elige una opción (1-4): ").strip()
+            print("3. Filtrar movimientos")
+            print("4. Ver resumen financiero")
+            print("5. Salir")
+            opcion = input("Elige una opción (1-5): ").strip()
 
             if opcion == "1":
                 registrar_movimiento_cli(conexion)
             elif opcion == "2":
                 listar_movimientos_cli(conexion)
             elif opcion == "3":
-                ver_resumen_cli(conexion)
+                filtrar_movimientos_cli(conexion)
             elif opcion == "4":
+                ver_resumen_cli(conexion)
+            elif opcion == "5":
                 print("Hasta luego.")
                 break
             else:
-                print("Opción no válida. Elige entre 1 y 4.")
+                print("Opción no válida. Elige entre 1 y 5.")
     finally:
         conexion.close()
 
