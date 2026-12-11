@@ -132,3 +132,80 @@ def test_resolver_categoria_fuera_de_rango_lanza_error() -> None:
 def test_resolver_categoria_vacia_lanza_error() -> None:
     with pytest.raises(ValueError):
         resolver_categoria("   ", "GASTO")
+
+
+def test_filtrar_movimientos_por_rango_de_fechas(tmp_path) -> None:
+    ruta_prueba = tmp_path / "test_fechas.db"
+    conexion = conectar_bd(ruta_prueba)
+    inicializar_bd(conexion)
+
+    for fecha, monto in [
+        ("2026-12-01", "10000.00"),
+        ("2026-12-05", "25000.00"),
+        ("2026-12-10", "50000.00"),
+    ]:
+        insertar_movimiento(
+            conexion,
+            Movimiento(
+                fecha_movimiento=fecha,
+                tipo="GASTO",
+                monto=Decimal(monto),
+                categoria="Transporte",
+                metodo_pago="Efectivo",
+                cuenta_origen="Billetera",
+            ),
+        )
+
+    filtrados = filtrar_movimientos(
+        conexion,
+        fecha_desde="2026-12-02",
+        fecha_hasta="2026-12-08",
+    )
+    conexion.close()
+
+    assert len(filtrados) == 1
+    assert filtrados[0].fecha_movimiento == "2026-12-05"
+    assert filtrados[0].monto == Decimal("25000.00")
+
+
+def test_filtrar_movimientos_por_metodo_y_cuenta_ignorando_mayusculas(
+    tmp_path,
+) -> None:
+    ruta_prueba = tmp_path / "test_metodo_cuenta.db"
+    conexion = conectar_bd(ruta_prueba)
+    inicializar_bd(conexion)
+
+    insertar_movimiento(
+        conexion,
+        Movimiento(
+            fecha_movimiento="2026-12-05",
+            tipo="GASTO",
+            monto=Decimal("18000.00"),
+            categoria="Alimentación",
+            metodo_pago="Nequi",
+            cuenta_origen="Cuenta_Principal",
+        ),
+    )
+    insertar_movimiento(
+        conexion,
+        Movimiento(
+            fecha_movimiento="2026-12-05",
+            tipo="GASTO",
+            monto=Decimal("32000.00"),
+            categoria="Transporte",
+            metodo_pago="Efectivo",
+            cuenta_origen="Billetera",
+        ),
+    )
+
+    filtrados = filtrar_movimientos(
+        conexion,
+        tipo="   ",
+        metodo_pago="nequi",
+        cuenta_origen="CUENTA_PRINCIPAL",
+    )
+    conexion.close()
+
+    assert len(filtrados) == 1
+    assert filtrados[0].monto == Decimal("18000.00")
+    assert filtrados[0].metodo_pago == "Nequi"

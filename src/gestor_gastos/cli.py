@@ -156,8 +156,20 @@ def filtrar_movimientos_cli(conexion) -> None:
     print("\n--- Filtrar movimientos ---")
     tipo = _pedir_tipo_filtro()
     categoria = _pedir_texto_opcional("Filtrar por categoría")
+    fecha_desde = _pedir_texto_opcional("Fecha desde (YYYY-MM-DD)")
+    fecha_hasta = _pedir_texto_opcional("Fecha hasta (YYYY-MM-DD)")
+    metodo_pago = _pedir_texto_opcional("Filtrar por método de pago")
+    cuenta_origen = _pedir_texto_opcional("Filtrar por cuenta de origen")
 
-    movimientos = filtrar_movimientos(conexion, tipo=tipo, categoria=categoria)
+    movimientos = filtrar_movimientos(
+        conexion,
+        tipo=tipo,
+        categoria=categoria,
+        fecha_desde=fecha_desde,
+        fecha_hasta=fecha_hasta,
+        metodo_pago=metodo_pago,
+        cuenta_origen=cuenta_origen,
+    )
     if not movimientos:
         print("No se encontraron movimientos con esos filtros.")
         return

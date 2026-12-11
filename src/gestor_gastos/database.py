@@ -103,17 +103,37 @@ def filtrar_movimientos(
     conexion: sqlite3.Connection,
     tipo: str | None = None,
     categoria: str | None = None,
+    fecha_desde: str | None = None,
+    fecha_hasta: str | None = None,
+    metodo_pago: str | None = None,
+    cuenta_origen: str | None = None,
 ) -> list[Movimiento]:
     consulta = "SELECT * FROM movimientos WHERE 1=1"
     parametros: list[str] = []
 
-    if tipo is not None:
+    if tipo is not None and tipo.strip():
         consulta += " AND tipo = ?"
         parametros.append(tipo.strip().upper())
 
-    if categoria is not None:
+    if categoria is not None and categoria.strip():
         consulta += " AND LOWER(categoria) = LOWER(?)"
         parametros.append(categoria.strip())
+
+    if fecha_desde is not None and fecha_desde.strip():
+        consulta += " AND fecha_movimiento >= ?"
+        parametros.append(fecha_desde.strip())
+
+    if fecha_hasta is not None and fecha_hasta.strip():
+        consulta += " AND fecha_movimiento <= ?"
+        parametros.append(fecha_hasta.strip())
+
+    if metodo_pago is not None and metodo_pago.strip():
+        consulta += " AND LOWER(metodo_pago) = LOWER(?)"
+        parametros.append(metodo_pago.strip())
+
+    if cuenta_origen is not None and cuenta_origen.strip():
+        consulta += " AND LOWER(cuenta_origen) = LOWER(?)"
+        parametros.append(cuenta_origen.strip())
 
     consulta += " ORDER BY fecha_movimiento DESC, id DESC"
     filas = conexion.execute(consulta, parametros).fetchall()

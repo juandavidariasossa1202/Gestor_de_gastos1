@@ -24,14 +24,22 @@ def test_cli_registrar_listar_filtrar_resumen_y_salir(tmp_path, monkeypatch, cap
         "n",
         # 2. Listar movimientos
         "2",
-        # 3. Filtrar por tipo GASTO y categoría alimentacion
+        # 3. Filtrar por tipo GASTO y categoría alimentacion (omitiendo filtros extra)
         "3",
         "GASTO",
         "alimentacion",
-        # 4. Filtrar sin coincidencias
+        "",
+        "",
+        "",
+        "",
+        # 4. Filtrar sin coincidencias (omitiendo filtros extra)
         "3",
         "INGRESO",
         "inexistente",
+        "",
+        "",
+        "",
+        "",
         # 5. Ver resumen financiero
         "4",
         # 6. Salir
@@ -74,3 +82,50 @@ def test_pedir_categoria_reintenta_ante_error_y_acepta_opcion_valida(
     assert f"1. {CATEGORIAS_GASTO[0]}" in salida
     assert "Opción de categoría fuera de rango: '0'." in salida
     assert "Elige un número entre 1 y" in salida
+
+
+def test_cli_filtrar_por_rango_fechas_metodo_y_cuenta(tmp_path, monkeypatch, capsys):
+    ruta_bd = str(tmp_path / "test_filtros_avanzados.db")
+    entradas = [
+        # Registrar movimiento fuera de rango
+        "1",
+        "2026-12-01",
+        "GASTO",
+        "15000",
+        "",
+        "transporte",
+        "",
+        "efectivo",
+        "billetera",
+        "bus",
+        "n",
+        # Registrar movimiento dentro de rango y con método/cuenta objetivo
+        "1",
+        "2026-12-08",
+        "GASTO",
+        "32000",
+        "",
+        "alimentacion",
+        "",
+        "nequi",
+        "cuenta_principal",
+        "mercado",
+        "n",
+        # Filtrar combinando rango de fechas, método de pago y cuenta
+        "3",
+        "",  # cualquier tipo
+        "",  # cualquier categoría
+        "2026-12-05",
+        "2026-12-10",
+        "nequi",
+        "cuenta_principal",
+        # Salir
+        "5",
+    ]
+    _simular_entradas(monkeypatch, entradas)
+
+    ejecutar_cli(ruta_bd=ruta_bd)
+    salida = capsys.readouterr().out
+
+    assert "Resultados encontrados (1):" in salida
+    assert "32000 COP | alimentacion | cuenta_principal | mercado" in salida
