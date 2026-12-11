@@ -92,6 +92,64 @@ def _fila_a_movimiento(fila: sqlite3.Row) -> Movimiento:
     )
 
 
+def obtener_movimiento_por_id(
+    conexion: sqlite3.Connection, movimiento_id: int
+) -> Movimiento | None:
+    fila = conexion.execute(
+        "SELECT * FROM movimientos WHERE id = ?",
+        (movimiento_id,),
+    ).fetchone()
+    if fila is None:
+        return None
+    return _fila_a_movimiento(fila)
+
+
+def actualizar_movimiento(
+    conexion: sqlite3.Connection, movimiento: Movimiento
+) -> Movimiento:
+    if movimiento.id is None:
+        raise ValueError("El movimiento debe tener un ID para actualizarse.")
+
+    cursor = conexion.execute(
+        """
+        UPDATE movimientos
+        SET
+            fecha_movimiento = ?,
+            fecha_registro = ?,
+            tipo = ?,
+            monto = ?,
+            moneda = ?,
+            categoria = ?,
+            subcategoria = ?,
+            metodo_pago = ?,
+            cuenta_origen = ?,
+            descripcion = ?,
+            es_recurrente = ?
+        WHERE id = ?
+        """,
+        (
+            movimiento.fecha_movimiento,
+            movimiento.fecha_registro,
+            movimiento.tipo,
+            str(movimiento.monto),
+            movimiento.moneda,
+            movimiento.categoria,
+            movimiento.subcategoria,
+            movimiento.metodo_pago,
+            movimiento.cuenta_origen,
+            movimiento.descripcion,
+            1 if movimiento.es_recurrente else 0,
+            movimiento.id,
+        ),
+    )
+    conexion.commit()
+
+    if cursor.rowcount == 0:
+        raise ValueError(f"No existe un movimiento con ID #{movimiento.id}.")
+
+    return movimiento
+
+
 def listar_movimientos(conexion: sqlite3.Connection) -> list[Movimiento]:
     filas = conexion.execute(
         "SELECT * FROM movimientos ORDER BY fecha_movimiento DESC, id DESC"

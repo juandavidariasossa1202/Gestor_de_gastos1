@@ -2,13 +2,16 @@ from datetime import date
 from decimal import Decimal
 
 from gestor_gastos.database import (
+    actualizar_movimiento,
     conectar_bd,
     filtrar_movimientos,
     inicializar_bd,
     insertar_movimiento,
     listar_movimientos,
+    obtener_movimiento_por_id,
     obtener_resumen_bd,
 )
+from gestor_gastos.exportador import exportar_movimientos_csv
 from gestor_gastos.models import (
     CATEGORIAS_GASTO,
     CATEGORIAS_INGRESO,
@@ -80,6 +83,51 @@ def _pedir_monto() -> Decimal:
             print("El monto debe ser mayor que cero.")
             continue
         return monto
+
+
+def _pedir_monto_opcional(actual: Decimal) -> Decimal:
+    while True:
+        raw = (
+            input(f"Monto [{actual}] (Enter para mantener): ").strip().replace(",", ".")
+        )
+        if not raw:
+            return actual
+        try:
+            monto = Decimal(raw)
+        except Exception:
+            print("Monto inválido. Escribe un número mayor que cero.")
+            continue
+        if monto <= Decimal(0):
+            print("El monto debe ser mayor que cero.")
+            continue
+        return monto
+
+
+def _pedir_texto_con_defecto(etiqueta: str, actual: str) -> str:
+    valor = input(f"{etiqueta} [{actual}] (Enter para mantener): ").strip()
+    return valor if valor else actual
+
+
+def _pedir_opcional_con_defecto(etiqueta: str, actual: str | None) -> str | None:
+    mostrado = actual if actual is not None else "vacío"
+    valor = input(
+        f"{etiqueta} [{mostrado}] (Enter para mantener, '-' para borrar): "
+    ).strip()
+    if not valor:
+        return actual
+    if valor == "-":
+        return None
+    return valor
+
+
+def _pedir_id_movimiento() -> int | None:
+    raw = input("ID del movimiento (Enter para cancelar): ").strip()
+    if not raw:
+        return None
+    if not raw.isdigit() or int(raw) <= 0:
+        print("ID inválido. Escribe un número entero positivo.")
+        return None
+    return int(raw)
 
 
 def _pedir_fecha() -> str:
@@ -196,6 +244,62 @@ def ver_resumen_cli(conexion) -> None:
             print(f"  - {categoria}: {total}")
 
 
+def exportar_movimientos_cli(conexion) -> None:
+    print("\n--- Exportar movimientos a CSV ---")
+    movimientos = listar_movimientos(conexion)
+    if not movimientos:
+        print("No hay movimientos para exportar.")
+        return
+
+    ruta_input = input(
+        "Ruta del archivo CSV (Enter para data/movimientos.csv): "
+    ).strip()
+    ruta_csv = ruta_input if ruta_input else "data/movimientos.csv"
+    destino = exportar_movimientos_csv(movimientos, ruta_csv=ruta_csv)
+    print(f"Exportados {len(movimientos)} movimientos a: {destino}")
+
+
+def editar_movimiento_cli(conexion) -> None:
+    print("\n--- Editar movimiento ---")
+    mov_id = _pedir_id_movimiento()
+    if mov_id is None:
+        print("Edición cancelada.")
+        return
+
+    actual = obtener_movimiento_por_id(conexion, mov_id)
+    if actual is None:
+        print(f"No se encontró un movimiento con ID #{mov_id}.")
+        return
+
+    _imprimir_movimientos([actual])
+    monto = _pedir_monto_opcional(actual.monto)
+    categoria = _pedir_texto_con_defecto("Categoría", actual.categoria)
+    subcategoria = _pedir_opcional_con_defecto("Subcategoría", actual.subcategoria)
+    metodo_pago = _pedir_texto_con_defecto("Método de pago", actual.metodo_pago)
+    cuenta_origen = _pedir_texto_con_defecto("Cuenta de origen", actual.cuenta_origen)
+    descripcion = _pedir_opcional_con_defecto("Descripción", actual.descripcion)
+
+    try:
+        editado = Movimiento(
+            id=actual.id,
+            fecha_movimiento=actual.fecha_movimiento,
+            fecha_registro=actual.fecha_registro,
+            tipo=actual.tipo,
+            monto=monto,
+            moneda=actual.moneda,
+            categoria=categoria,
+            subcategoria=subcategoria,
+            metodo_pago=metodo_pago,
+            cuenta_origen=cuenta_origen,
+            descripcion=descripcion,
+            es_recurrente=actual.es_recurrente,
+        )
+        actualizar_movimiento(conexion, editado)
+        print(f"Movimiento #{actual.id} actualizado correctamente.")
+    except ValueError as exc:
+        print(f"No se pudo actualizar el movimiento: {exc}")
+
+
 def ejecutar_cli(ruta_bd: str = "data/gastos.db") -> None:
     conexion = conectar_bd(ruta_bd)
     inicializar_bd(conexion)
@@ -207,7 +311,9 @@ def ejecutar_cli(ruta_bd: str = "data/gastos.db") -> None:
             print("3. Filtrar movimientos")
             print("4. Ver resumen financiero")
             print("5. Salir")
-            opcion = input("Elige una opción (1-5): ").strip()
+            print("6. Exportar movimientos a CSV")
+            print("7. Editar movimiento")
+            opcion = input("Elige una opción (1-7): ").strip()
 
             if opcion == "1":
                 registrar_movimiento_cli(conexion)
@@ -220,6 +326,10 @@ def ejecutar_cli(ruta_bd: str = "data/gastos.db") -> None:
             elif opcion == "5":
                 print("Hasta luego.")
                 break
+            elif opcion == "6":
+                exportar_movimientos_cli(conexion)
+            elif opcion == "7":
+                editar_movimiento_cli(conexion)
             else:
                 print("Opción no válida. Elige entre 1 y 5.")
     finally:

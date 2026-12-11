@@ -3,11 +3,13 @@ from decimal import Decimal
 import pytest
 
 from gestor_gastos.database import (
+    actualizar_movimiento,
     conectar_bd,
     filtrar_movimientos,
     inicializar_bd,
     insertar_movimiento,
     listar_movimientos,
+    obtener_movimiento_por_id,
     obtener_resumen_bd,
 )
 from gestor_gastos.models import (
@@ -71,6 +73,91 @@ def test_insertar_y_listar_en_sqlite(tmp_path) -> None:
     assert len(registros) == 1
     assert registros[0].monto == Decimal("185000.00")
     assert registros[0].categoria == "Operación"
+
+
+def test_obtener_movimiento_por_id_existente_y_inexistente(tmp_path) -> None:
+    ruta_prueba = tmp_path / "test_por_id.db"
+    conexion = conectar_bd(ruta_prueba)
+    inicializar_bd(conexion)
+
+    guardado = insertar_movimiento(
+        conexion,
+        Movimiento(
+            fecha_movimiento="2026-12-11",
+            tipo="GASTO",
+            monto=Decimal("22000.00"),
+            categoria="Transporte",
+            metodo_pago="Efectivo",
+            cuenta_origen="Billetera",
+            descripcion="Bus",
+        ),
+    )
+    assert guardado.id is not None
+
+    encontrado = obtener_movimiento_por_id(conexion, guardado.id)
+    inexistente = obtener_movimiento_por_id(conexion, 9999)
+    conexion.close()
+
+    assert encontrado is not None
+    assert encontrado.id == guardado.id
+    assert encontrado.monto == Decimal("22000.00")
+    assert encontrado.descripcion == "Bus"
+    assert inexistente is None
+
+
+def test_actualizar_movimiento_existente_y_errores(tmp_path) -> None:
+    ruta_prueba = tmp_path / "test_actualizar.db"
+    conexion = conectar_bd(ruta_prueba)
+    inicializar_bd(conexion)
+
+    guardado = insertar_movimiento(
+        conexion,
+        Movimiento(
+            fecha_movimiento="2026-12-11",
+            tipo="GASTO",
+            monto=Decimal("15000.00"),
+            categoria="Alimentación",
+            metodo_pago="Nequi",
+            cuenta_origen="Nequi",
+            descripcion="Café",
+        ),
+    )
+    assert guardado.id is not None
+
+    guardado.monto = Decimal("19500.00")
+    guardado.descripcion = "Café y pan"
+    actualizado = actualizar_movimiento(conexion, guardado)
+    recuperado = obtener_movimiento_por_id(conexion, guardado.id)
+
+    sin_id = Movimiento(
+        fecha_movimiento="2026-12-11",
+        tipo="GASTO",
+        monto=Decimal("10000.00"),
+        categoria="Transporte",
+        metodo_pago="Efectivo",
+        cuenta_origen="Billetera",
+    )
+    with pytest.raises(ValueError, match="ID"):
+        actualizar_movimiento(conexion, sin_id)
+
+    id_inexistente = Movimiento(
+        id=9999,
+        fecha_movimiento="2026-12-11",
+        tipo="GASTO",
+        monto=Decimal("10000.00"),
+        categoria="Transporte",
+        metodo_pago="Efectivo",
+        cuenta_origen="Billetera",
+    )
+    with pytest.raises(ValueError, match="No existe"):
+        actualizar_movimiento(conexion, id_inexistente)
+
+    conexion.close()
+
+    assert actualizado.monto == Decimal("19500.00")
+    assert recuperado is not None
+    assert recuperado.monto == Decimal("19500.00")
+    assert recuperado.descripcion == "Café y pan"
 
 
 def test_filtrar_y_obtener_resumen_desde_sqlite(tmp_path) -> None:
