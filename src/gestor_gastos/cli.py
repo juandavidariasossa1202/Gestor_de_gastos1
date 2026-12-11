@@ -9,7 +9,12 @@ from gestor_gastos.database import (
     listar_movimientos,
     obtener_resumen_bd,
 )
-from gestor_gastos.models import Movimiento
+from gestor_gastos.models import (
+    CATEGORIAS_GASTO,
+    CATEGORIAS_INGRESO,
+    Movimiento,
+    resolver_categoria,
+)
 
 
 def _pedir_texto_obligatorio(etiqueta: str) -> str:
@@ -31,6 +36,22 @@ def _pedir_tipo() -> str:
         if tipo in ("INGRESO", "GASTO"):
             return tipo
         print("Escribe INGRESO o GASTO.")
+
+
+def _pedir_categoria(tipo: str) -> str:
+    catalogo = CATEGORIAS_GASTO if tipo == "GASTO" else CATEGORIAS_INGRESO
+    print("Categorías sugeridas:")
+    for idx, nombre in enumerate(catalogo, start=1):
+        print(f"  {idx}. {nombre}")
+
+    while True:
+        entrada = input(
+            f"Elige un número (1-{len(catalogo)}) o escribe una categoría: "
+        )
+        try:
+            return resolver_categoria(entrada, tipo)
+        except ValueError as exc:
+            print(exc)
 
 
 def _pedir_tipo_filtro() -> str | None:
@@ -93,7 +114,7 @@ def registrar_movimiento_cli(conexion) -> None:
     monto = _pedir_monto()
     moneda_input = input("Moneda (Enter para COP): ").strip().upper()
     moneda = moneda_input if moneda_input else "COP"
-    categoria = _pedir_texto_obligatorio("Categoría")
+    categoria = _pedir_categoria(tipo)
     subcategoria = _pedir_texto_opcional("Subcategoría")
     metodo_pago = _pedir_texto_obligatorio("Método de pago")
     cuenta_origen = _pedir_texto_obligatorio("Cuenta de origen")

@@ -10,14 +10,19 @@ from gestor_gastos.database import (
     listar_movimientos,
     obtener_resumen_bd,
 )
-from gestor_gastos.models import Movimiento
+from gestor_gastos.models import (
+    CATEGORIAS_GASTO,
+    CATEGORIAS_INGRESO,
+    Movimiento,
+    resolver_categoria,
+)
 
 
 def test_crear_movimiento_valido_convierte_monto_a_decimal() -> None:
     mov = Movimiento(
         fecha_movimiento="2026-12-03",
         tipo="gasto",
-        monto="45500.50",
+        monto=Decimal("45500.50"),
         categoria="Transporte",
         subcategoria="Gasolina",
         metodo_pago="Efectivo",
@@ -78,7 +83,7 @@ def test_filtrar_y_obtener_resumen_desde_sqlite(tmp_path) -> None:
         Movimiento(
             fecha_movimiento="2026-12-03",
             tipo="INGRESO",
-            monto="120000.00",
+            monto=Decimal("120000.00"),
             categoria="Operación",
             metodo_pago="Nequi",
             cuenta_origen="Nequi",
@@ -89,7 +94,7 @@ def test_filtrar_y_obtener_resumen_desde_sqlite(tmp_path) -> None:
         Movimiento(
             fecha_movimiento="2026-12-03",
             tipo="GASTO",
-            monto="40000.50",
+            monto=Decimal("40000.50"),
             categoria="Transporte",
             metodo_pago="Efectivo",
             cuenta_origen="Billetera",
@@ -105,3 +110,25 @@ def test_filtrar_y_obtener_resumen_desde_sqlite(tmp_path) -> None:
     assert resumen.total_ingresos == Decimal("120000.00")
     assert resumen.total_gastos == Decimal("40000.50")
     assert resumen.balance_neto == Decimal("79999.50")
+
+
+def test_resolver_categoria_por_indice_valido() -> None:
+    assert resolver_categoria("1", "GASTO") == CATEGORIAS_GASTO[0]
+    assert resolver_categoria("1", "INGRESO") == CATEGORIAS_INGRESO[0]
+
+
+def test_resolver_categoria_personalizada_limpia_espacios() -> None:
+    assert resolver_categoria("  Mascotas  ", "GASTO") == "Mascotas"
+
+
+def test_resolver_categoria_fuera_de_rango_lanza_error() -> None:
+    with pytest.raises(ValueError):
+        resolver_categoria("0", "GASTO")
+
+    with pytest.raises(ValueError):
+        resolver_categoria("999", "INGRESO")
+
+
+def test_resolver_categoria_vacia_lanza_error() -> None:
+    with pytest.raises(ValueError):
+        resolver_categoria("   ", "GASTO")
