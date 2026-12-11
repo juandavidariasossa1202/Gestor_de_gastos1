@@ -185,6 +185,16 @@ def ver_resumen_cli(conexion) -> None:
     print(f"Total gastos   : {resumen.total_gastos}")
     print(f"Balance neto   : {resumen.balance_neto}")
 
+    if resumen.ingresos_por_categoria:
+        print("\nIngresos por categoría:")
+        for categoria, total in resumen.ingresos_por_categoria.items():
+            print(f"  - {categoria}: {total}")
+
+    if resumen.gastos_por_categoria:
+        print("\nGastos por categoría:")
+        for categoria, total in resumen.gastos_por_categoria.items():
+            print(f"  - {categoria}: {total}")
+
 
 def ejecutar_cli(ruta_bd: str = "data/gastos.db") -> None:
     conexion = conectar_bd(ruta_bd)
